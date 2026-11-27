@@ -368,8 +368,8 @@ python -m scholarloop.reliability approval --profile profiles/seq-distill.yaml \
 ### Does the paper say more than the evidence holds?
 
 A judge model read each paper with pipeline marks removed and labelled every result claim
-against the recorded evidence. The baseline is one model call given the same evidence, with the
-same rules as instructions.
+against the recorded evidence. The baseline is one model call given the evidence available after
+scientific review except the approved argument, with the same rules as instructions.
 
 | Run | ScholarLoop paper: claims beyond the evidence | Single-call papers |
 |---|---|---|
@@ -377,8 +377,11 @@ same rules as instructions.
 | AG News | 0 of 94 (0%) | 28 of 415 (7%) |
 | Digits | 1 of 110 (1%) | 65 of 332 (20%) |
 
-Lower in every run. The caveats: one ScholarLoop paper per run, intervals that overlap on
-distillation, and a judge from the same model family as the reviewers. Two people then labelled a
+Lower in every run. Each paper was judged four times and the table counts judgments. With each
+quoted claim counted once, as beyond the evidence when any pass called it so, the rates are 5%,
+0% and 2% against 13%, 9% and 21% (`reliability/claims.md` of each run). The caveats: one
+ScholarLoop paper per run, intervals that overlap on distillation, and a judge from the same
+model family as the reviewers. Two people then labelled a
 blinded sample of 50 of these claims: they agreed with each other on 41 and with the judge on 39
 and 44. Two raters and a sample weighted towards flagged claims do not establish the judge's
 accuracy.
@@ -410,16 +413,19 @@ If it has an edge, it is in changing the method, and we have not shown that it d
 
 ## Comparison with other systems: sources
 
-The paper's Table 1 compares ScholarLoop with six research-agent systems on six properties. The
+The paper's Table 1 compares ScholarLoop with seven research-agent systems on six properties. The
 cells were filled from each system's paper and the default branch of its public repository, read
-on 26 November 2026 by static reading; nothing was run. A cell may be out of date, and
-corrections are welcome.
+on 26 and 27 November 2026 by static reading; nothing was run. A cell may be out of date, and
+corrections are welcome. The dollar cap is recorded here but is not a column of the table.
 
 Marks: **yes** code enforces it by default; **optional** it exists but is off by default or
 applies in one mode only; **partial** code enforces it for part of the pipeline; **model** it is
 an instruction to a model or a model's judgment; **none** no description found.
 Injection-tested counts a reported evaluation that inserts known faults; unit tests are not
-counted, for any system.
+counted, for any system. Evidence-bound approval requires that a human approval is stored with
+an identifier of the evidence it was given for, such as a hash of results, code and records, and
+that the system refuses to continue once that evidence changes. A checkpoint, a feedback step,
+a decision log or a provenance record alone does not count.
 
 | System | Repository | Commit |
 |---|---|---|
@@ -429,6 +435,7 @@ counted, for any system.
 | Dr. Claw | `OpenLAIR/dr-claw` | `37493cd` |
 | Curie | `Just-Curieous/Curie` | `db1b1f5` |
 | data-to-paper | `Technion-Kishony-lab/data-to-paper` | `81df14c` |
+| YouRA | `PrayPrey/Your-Research-Agent` | `50388e6` |
 
 | System | Property | Mark | What it rests on | Where |
 |---|---|---|---|---|
@@ -438,41 +445,57 @@ counted, for any system.
 | | Frozen protocol | partial | The harness sets the seeds that replicate each stage's best node; the configurations compared and a falsifying outcome are not fixed | `ai_scientist/treesearch/parallel_agent.py`, `bfts_config.yaml` |
 | | Sentence binding | model | A prompt instruction not to report results absent from the logs | `ai_scientist/perform_icbinb_writeup.py` |
 | | Injection-tested | none | | |
+| | Evidence-bound approval | none | There is no human approval step; the only hash is of figures for the image review | `ai_scientist/perform_vlm_review.py` |
 | Agent Laboratory | Researcher decisions | optional | Co-pilot mode is one of two modes and is off by default | `ai_lab_repo.py`, paper §3.3.1 |
 | | Dollar cap | none | A cost estimate is printed; there is no limit | `inference.py` |
 | | Scorer outside agent | none | Metrics come from agent-written code; a model scores candidate solutions | `mlesolver.py` |
 | | Frozen protocol | model | A plan is written before experiments and a model scores adherence to it | `mlesolver.py`, paper §3.2 |
 | | Sentence binding | none | | |
 | | Injection-tested | none | | |
+| | Evidence-bound approval | none | Co-pilot mode asks the user to accept each phase with Y or N; the answer is not stored with an identifier of the evidence | `ai_lab_repo.py` |
 | TinyScientist | Researcher decisions | optional | The web interface advances stage by stage; the Python interface and the demo script do not pause | `backend/app.py`, `examples/demo.py` |
 | | Dollar cap | optional | The budget is unset by default; when set, exceeding it raises an error | `tiny_scientist/scientist.py`, `tiny_scientist/budget_checker.py` |
 | | Scorer outside agent | model | A model validator flags placeholder metrics; the metrics come from the agent's code | `tiny_scientist/coder.py` |
 | | Frozen protocol | model | The same validator checks the code against the planned experiment table | `tiny_scientist/coder.py` |
 | | Sentence binding | none | | |
 | | Injection-tested | partial | The safety checker is tested on known unsafe requests; no faults are inserted into experiments or the paper | paper §6.1–6.2 |
+| | Evidence-bound approval | none | No approval record | |
 | Dr. Claw | Researcher decisions | yes | The user dispatches tasks one at a time; an automatic mode is opt-in | README, `server/routes/auto-research.js` |
 | | Dollar cap | none | Token usage is displayed; there is no limit | `server/claude-sdk.js` |
 | | Scorer outside agent | model | The agent is told not to change metric definitions or evaluation logic and not to modify guard or test files; a model judges the implementation | `skills/ds-experiment/SKILL.md`, `skills/autoresearch/SKILL.md`, `skills/inno-experiment-dev/SKILL.md` |
 | | Frozen protocol | model | Instructions to the agent | `skills/aris-experiment-plan/SKILL.md` |
 | | Sentence binding | model | The agent is told to write a map from claims to evidence; no code checks it | `skills/ds-write/SKILL.md` |
 | | Injection-tested | partial | One induced error, shown as a recovery demonstration | paper §5.2 |
+| | Evidence-bound approval | none | Approvals are tool permissions and checkpoints written as instructions. A content hash guards machine-written skills against change after a model's or verifier's verdict; it does not bind a human approval of results | paper App. B.2, `skills/aris-research-pipeline/SKILL.md`, `skills/aris-infra/tools/provenance.py` |
 | Curie | Researcher decisions | optional | Plan approval is behind a setting that is off in the shipped configurations | `curie/nodes/user_input.py`, `curie/experiment.py` |
 | | Dollar cap | none | Cost is logged; the limit is a number of steps | `curie/model.py` |
 | | Scorer outside agent | partial | The harness re-runs the agent's script, but the script and its metrics are agent-written | `curie/nodes/exec_validator.py` |
 | | Frozen protocol | partial | Plans are stored through a schema and ordered by a scheduler; they can be redone during the run | `curie/tool.py` |
 | | Sentence binding | none | | |
 | | Injection-tested | none | | |
+| | Evidence-bound approval | none | Optional approval of the plan, before any result; the reply is logged | `curie/nodes/user_input.py` |
 | data-to-paper | Researcher decisions | yes | Human review is on by default and the run waits for it | `src/data_to_paper/env.py` |
 | | Dollar cap | none | Cost is tracked and displayed | `src/data_to_paper/servers/llm_call.py` |
 | | Scorer outside agent | partial | Analysis code is model-written but runs inside wrappers of the statistics libraries | `src/data_to_paper/run_gpt_code/overrides/` |
 | | Frozen protocol | partial | A hypothesis and plan stage precedes analysis and the seed is fixed; adherence is not checked by code | `src/data_to_paper/research_types/hypothesis_testing/scientific_stage.py` |
 | | Sentence binding | partial | Code rejects a number in the Results section that does not link to an output; other sections are not checked | `src/data_to_paper/base_steps/base_products_conversers.py` |
 | | Injection-tested | none | | |
+| | Evidence-bound approval | none | Each step repeats until the user approves its product, and the actions are recorded for replay. Later steps are reset by hand; no hash ties an approval to the evidence | `src/data_to_paper/base_steps/base_steps_runner.py`, `src/data_to_paper/servers/base_server.py` |
+| YouRA | Researcher decisions | optional | Steering commands exist for each stage; the documented quick start runs unattended, with a model answering in the researcher's place | README, paper §1 |
+| | Dollar cap | none | Cost is logged; the limits are timeouts and a number of reflections | `claude_runner.py`, `auto_responder_config.yaml` |
+| | Scorer outside agent | model | The agent writes the experiment and its metrics. A separate model session looks for fabricated output; code checks that files exist and metrics are not null | `run_phase4.py`, `pipeline_artifact_verifier.py` |
+| | Frozen protocol | partial | A null hypothesis, predictions and gates are written to the state file before experiments, and code blocks hypotheses that depend on a failed gate. A model writes the gate verdict, and hypotheses can be redesigned | paper App. A, `run_hypothesis_loop.py` |
+| | Sentence binding | model | A model reviewer compares reported numbers with a ground-truth file; nothing is checked per sentence in code | `run_phase65.py`, paper App. A |
+| | Injection-tested | none | Benchmark scores, ablations and a hallucination diagnostic; no known faults are inserted | paper §4 |
+| | Evidence-bound approval | none | The approval in the code is a model's decision in a stop hook; no hash or checksum appears in the pipeline | `phase_auto_responder.py` |
+
+The YouRA files are under `src/YOURA/.claude/hooks/`.
 
 ScholarLoop's own row: a protocol is frozen on request, so that cell is **optional**. The
 dollar cap is always applied in the web interface (default $10); on the command line it applies
-when `SCHOLARLOOP_SPEND_CAP` is set. Its injection covers the output checks and the approval,
-not the rules that act during experiments.
+when `SCHOLARLOOP_SPEND_CAP` is set. The researcher's approval is stored with a hash of the
+evidence, and writing does not start when the hash no longer matches. Its injection covers the
+output checks and the approval, not the rules that act during experiments.
 
 ## Known limits
 

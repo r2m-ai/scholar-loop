@@ -25,3 +25,10 @@ One judge, the same instructions for every paper, pipeline marks removed. A clai
 |---|---|---|---|
 | staged | 4 | 110 | 1 (1%, 95% CI 0%-5%) |
 | baseline | 12 | 332 | 65 (20%, 95% CI 16%-24%) |
+
+Each quoted claim counted once per paper, and as beyond the evidence when any pass called it so:
+
+| writer | distinct claims | beyond the evidence |
+|---|---|---|
+| staged | 42 | 1 (2%) |
+| baseline | 131 | 28 (21%) |

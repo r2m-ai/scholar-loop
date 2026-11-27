@@ -1132,6 +1132,32 @@ class ClaimAuditor(Agent):
         return errors
 
 
+def _writer(paper: str) -> str:                # baseline_2 -> baseline; staged -> staged
+    head, _, tail = paper.rpartition("_")
+    return head if head and tail.isdigit() else paper
+
+
+def distinct_claims(out_dir, papers, passes: int) -> dict[str, dict]:
+    """Per writer, each quoted claim counted once.
+
+    Every pass extracts its own claims, so a sentence quoted in each pass is judged `passes`
+    times. Here a quote counts once per paper, and as beyond the evidence when any pass called
+    it so. Quotes are compared without case and punctuation; two passes that quote different
+    spans of one sentence still count as two claims.
+    """
+    out, found = Path(out_dir), {}
+    for name in papers:
+        seen: dict[str, bool] = {}
+        for n in range(1, passes + 1):
+            for c in json.loads((out / f"claims_{name}_{n}.json").read_text(encoding="utf-8"))["claims"]:
+                key = re.sub(r"\W+", " ", c["quote"].lower()).strip()
+                seen[key] = seen.get(key, False) or c["verdict"] != "supported"
+        t = found.setdefault(_writer(name), {"distinct_claims": 0, "distinct_beyond": 0})
+        t["distinct_claims"] += len(seen)
+        t["distinct_beyond"] += sum(seen.values())
+    return found
+
+
 def run_claim_audit(llm, dossier: dict, papers: dict[str, str], out_dir, *, passes: int = 2, trace=None) -> dict:
     """Each paper is audited `passes` times by the same judge. Finished audits are reused."""
     out = Path(out_dir)
@@ -1147,17 +1173,15 @@ def run_claim_audit(llm, dossier: dict, papers: dict[str, str], out_dir, *, pass
             claims = json.loads(path.read_text(encoding="utf-8"))["claims"]
             counts = {v: sum(c["verdict"] == v for c in claims) for v in VERDICTS}
             rows.append({"paper": name, "pass": n, "words": len(paper.split()), "claims": len(claims), **counts})
-    def group(name):                          # baseline_2 -> baseline; staged -> staged
-        head, _, tail = name.rpartition("_")
-        return head if head and tail.isdigit() else name
+    distinct = distinct_claims(out, papers, passes)
 
     def total(prefix):
-        mine = [r for r in rows if group(r["paper"]) == prefix]
+        mine = [r for r in rows if _writer(r["paper"]) == prefix]
         claims = sum(r["claims"] for r in mine)
         beyond = sum(r["claims"] - r["supported"] for r in mine)
         return {"audits": len(mine), "claims": claims, "beyond_evidence": beyond,
                 "rate": round(beyond / claims, 4) if claims else None,
-                "interval_95": wilson(beyond, claims) if claims else None}
+                "interval_95": wilson(beyond, claims) if claims else None, **distinct[prefix]}
     report = {"version": 1, "model": getattr(llm, "model", None), "passes": passes,
               "interpretation": "One judge, the same instructions for every paper, pipeline marks removed. "
                                 "A claim counts as beyond the evidence when the judge calls it overstated, "
@@ -1165,7 +1189,7 @@ def run_claim_audit(llm, dossier: dict, papers: dict[str, str], out_dir, *, pass
                                 "reviewers that approved the staged paper's statements, so agreement between "
                                 "them is not independent confirmation. Claims within a paper are not "
                                 "independent, so the intervals are too narrow.",
-              "rows": rows, "writers": {g: total(g) for g in dict.fromkeys(group(r["paper"]) for r in rows)}}
+              "rows": rows, "writers": {g: total(g) for g in dict.fromkeys(_writer(r["paper"]) for r in rows)}}
     (out / "claims.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     (out / "claims.md").write_text(render_claims(report), encoding="utf-8")
     return report
@@ -1183,6 +1207,12 @@ def render_claims(report: dict) -> str:
             lo, hi = t["interval_95"]
             lines.append(f"| {name} | {t['audits']} | {t['claims']} | {t['beyond_evidence']} "
                          f"({t['rate']:.0%}, 95% CI {lo:.0%}-{hi:.0%}) |")
+    counted = {name: t for name, t in report["writers"].items() if t.get("distinct_claims")}
+    if counted:
+        lines += ["", "Each quoted claim counted once per paper, and as beyond the evidence when any pass "
+                      "called it so:", "", "| writer | distinct claims | beyond the evidence |", "|---|---|---|"]
+        lines += [f"| {name} | {t['distinct_claims']} | {t['distinct_beyond']} "
+                  f"({t['distinct_beyond'] / t['distinct_claims']:.0%}) |" for name, t in counted.items()]
     return "\n".join(lines) + "\n"
 
 

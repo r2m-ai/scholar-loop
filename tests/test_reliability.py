@@ -253,7 +253,7 @@ def test_a_reviewed_baseline_is_audited_against_the_whole_dossier_not_the_run_me
 
 
 def test_claim_audit_quotes_the_paper_blind_and_counts_claims_beyond_the_evidence(reviewed_run, tmp_path):
-    from scholarloop.reliability import blind_paper, run_claim_audit
+    from scholarloop.reliability import blind_paper, render_claims, run_claim_audit
     profile, paths = reviewed_run
     _, ctx = load_cases(profile, **paths)
     staged = "The validation error is 7.25 percent [claim_error]."
@@ -273,6 +273,12 @@ def test_claim_audit_quotes_the_paper_blind_and_counts_claims_beyond_the_evidenc
     again = run_claim_audit(MockLLM(jsons=[]), ctx.bank.approved_dossier,
                             {"staged": staged, "baseline_1": baseline}, tmp_path / "claims", passes=1)
     assert again["rows"] == report["rows"]                                 # finished audits are reused
+    two = run_claim_audit(MockLLM(jsons=[{"claims": [ok]}, {"claims": [ok, over]}]), ctx.bank.approved_dossier,
+                          {"staged": staged, "baseline_1": baseline}, tmp_path / "claims", passes=2)
+    base = two["writers"]["baseline"]                  # the sentence quoted in both passes counts once
+    assert (base["claims"], base["distinct_claims"], base["distinct_beyond"]) == (4, 2, 1)
+    assert two["writers"]["staged"]["distinct_claims"] == 1
+    assert "| baseline | 2 | 1 (50%) |" in render_claims(two)
 
 
 def ClaimBlock(dossier):

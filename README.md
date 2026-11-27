@@ -198,7 +198,7 @@ look at everything without spending anything.
 4. **Scientific Review**: read the verdict, then unfold any issue to see how it was closed.
 5. **Writing**: open the manuscript, then the *sentence-by-sentence trace*. Select the identifier
    that ends a sentence to see the approved statement behind it, the measurements bound to that
-   statement with their per-seed scores, and each training record and code version. The
+   statement with their per-seed scores, and each record and code version. The
    *evidence map* lists the same bindings for every statement.
 
 ### Run your own study
