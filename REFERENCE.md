@@ -342,13 +342,33 @@ character changed, and a new sentence without a citation. They were run once.
 | Digits | 525 of 569 |
 | All | 1,460 of 1,565 (93%) |
 
-Eight of the nine templates were rejected in 1,336 of 1,345 cases. The 105 faults that passed
-have three causes. In 96, an invented identifier that does not have the form of a statement
-identifier, such as `[limit_8_2]` or `[claim-x]`, stands beside a real one and is not read as a
-citation. In seven, a setup value became another number that the cited statement also contains.
-In two, the number is joined to a word by a hyphen and is not read as a number. The checks were
-not changed after this run. Reports: `reliability/injection_held_out.md` of each run; add
-`--held-out` to the command above to run it again.
+By template, over the three runs:
+
+| Held-out template | Injected | Rejected |
+|---|---|---|
+| Number in an added clause | 135 | 135 |
+| Decimal point shifted | 172 | 169 |
+| Two digits exchanged | 171 | 166 |
+| Invented number, one decimal | 172 | 171 |
+| Invented DOI | 175 | 175 |
+| Invented run in a parenthesis | 135 | 135 |
+| Invented identifier beside a real one | 220 | 124 |
+| Statement identifier, one character changed | 268 | 268 |
+| New sentence without a citation | 117 | 117 |
+| All | 1,565 | 1,460 (93.3%) |
+
+The 105 faults that passed have three causes. In 96, an invented identifier that does not have
+the form of a statement identifier, such as `[limit_8_2]` or `[claim-x]`, is added beside a real
+citation and is not read as a citation; none of them replaces a citation the sentence needs. In
+seven, a setup value became another number that the cited statement also contains. In two, the
+number is joined to a word by a hyphen and is not read as a number.
+
+The reports in `reliability/injection_held_out.md` of each run are from the frozen checks, at
+commit `be5430f`. After that run the sentence check was extended: every bracketed token that
+reads as an identifier must be an approved statement or a source of the cited statements. With
+it, the same faults are rejected in 1,556 of 1,565 cases, and the main study and the accepted
+artifacts are unchanged. This is a later improvement, reported apart: the held-out result is
+93%. Adding `--held-out` to the command above on the current code gives the later figure.
 
 ### Does a change to the evidence void the approval?
 
@@ -411,11 +431,12 @@ Lower in every run. Each paper was judged four times and the table counts judgme
 quoted claim counted once, as beyond the evidence when any pass called it so, the rates are 5%,
 0% and 2% against 13%, 9% and 21% (`reliability/claims.md` of each run).
 
-The lower rate does not come from reporting less. The ScholarLoop papers are longer (2,745 to
-3,273 words against 2,160 to 2,550) and print the score of every recorded training run but one
-(6 of 6, 30 of 30 and 28 of 29; the single-call papers 6 of 6, 30 of 30 and 17 to 20 of 29).
-They make fewer result claims per 1,000 words: 11 to 15 supported claims against 15 to 26. The
-same reports list these figures per paper. The caveats: one
+The lower rate did not come with shorter papers or fewer reported training runs. The
+ScholarLoop papers are longer (2,745 to 3,273 words against 2,160 to 2,550) and print the score
+of every recorded training run but one (6 of 6, 30 of 30 and 28 of 29; the single-call papers
+6 of 6, 30 of 30 and 17 to 20 of 29). They do make fewer result claims per 1,000 words (11 to
+15 supported claims against 15 to 26), so stating less may be part of the lower rate. The same
+reports list these figures per paper. The caveats: one
 ScholarLoop paper per run, intervals that overlap on distillation, and a judge from the same
 model family as the reviewers. Two people then labelled a
 blinded sample of 50 of these claims: they agreed with each other on 41 and with the judge on 39

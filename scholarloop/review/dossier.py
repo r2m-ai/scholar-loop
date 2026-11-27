@@ -669,6 +669,10 @@ STATEMENT_ID = re.compile(r"\[(" + STATEMENT_ID_PATTERN + r")\]")
 # prose, or swapped for another retrieved paper, passed every check.
 RUN_ID = re.compile(r"\bexp_\d{4,}\b")
 SOURCE_ID = re.compile(r"\[((?:arXiv|doi|openalex|s2):[^\]\s]+|exp_\d{4,}|protocol[_:]\w+)\]")
+# Any bracketed token that reads as an identifier is a citation, whatever its form, and must be
+# an approved statement or a source. A held-out injection study showed that "[limit_8_2]" or
+# "[claim-x]" beside a real citation matched no identifier pattern and was read as plain text.
+BRACKETED_ID = re.compile(r"\[((?:claim|setup|related|scope|limit)[^\]\s]*|[A-Za-z][^\]\s]*[_:][^\]\s]*)\]")
 
 
 def audit_prose(text: str, dossier: dict) -> list[str]:
@@ -683,7 +687,8 @@ def audit_prose(text: str, dossier: dict) -> list[str]:
         if not sentence.strip():
             continue
         ids = STATEMENT_ID.findall(sentence)
-        unknown = sorted(set(ids) - set(statements))
+        unknown = sorted((set(ids) | {t for t in BRACKETED_ID.findall(sentence)
+                                      if not SOURCE_ID.fullmatch(f"[{t}]")}) - set(statements))
         if not ids or unknown:
             quoted = sentence.strip() if len(sentence.strip()) <= 90 else sentence.strip()[:87] + "..."
             errors.append((f"this sentence cites {unknown}, which are not approved statement ids"

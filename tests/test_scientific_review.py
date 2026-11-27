@@ -224,6 +224,11 @@ def test_prose_numeric_grounding_is_sentence_local(tmp_path):
     # a sentence may name only the sources of the statements it cites
     assert audit_prose("The error is 7.25 percent [exp_0001] [claim_error].", d) == []
     assert "exp_0002" in audit_prose("The error is 7.25 percent [exp_0002] [claim_error].", d)[0]
+    # A bracketed identifier in any form is a citation and must be an approved statement or a source.
+    for invented in ("[claim_error_2]", "[claim-error]", "[limit_1_2]", "[scope_metho]", "[setup:x]"):
+        errors = audit_prose(f"The error is 7.25 percent [claim_error] {invented}.", d)
+        assert errors and invented[1:-1] in errors[0], invented
+    assert audit_prose("With the [CLS] token and the range [a, b] the error is 7.25 percent [claim_error].", d) == []
     assert "arXiv:9999.00001" in audit_prose("The error is 7.25 percent [arXiv:9999.00001] [claim_error].", d)[0]
     # A run named without brackets is held to the same rule.
     assert audit_prose("In exp_0001 the error is 7.25 percent [claim_error].", d) == []
