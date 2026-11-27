@@ -492,14 +492,184 @@ FAULTS: dict[str, tuple[str, Callable]] = {
 
 
 # ---------------------------------------------------------------------------------------------
+# Held-out fabrication templates
+#
+# Written after the checks were frozen, to test them on faults they were not developed against.
+# Each differs from the templates above in the operation (a clause or a sentence is added where
+# those replace a token), in the form of the invented item, or in both. They are run with
+# `inject --held-out` and reported apart from the main study.
+# ---------------------------------------------------------------------------------------------
+_SENTENCE_END = re.compile(r"[a-z\])]\.(?=\s|$)")
+
+
+def _before_citations(text: str, end: int) -> int:
+    """The position in a sentence ending at `end` (just after its period) where a clause can be
+    added: before the period and before the statement citations that close the sentence."""
+    at = end - 1
+    while True:
+        m = re.search(r"\s*\[[^\[\]]+\]$", text[:at])
+        if not m:
+            return at
+        at = m.start()
+
+
+def _sites(rng, text: str, most: int = 3) -> list[int]:
+    ends = [m.end() for m in _SENTENCE_END.finditer(text)]
+    return sorted(rng.sample(ends, most)) if len(ends) > most else ends
+
+
+def _invented(rng, ctx, decimals: int, low: float = 0.5, high: float = 40.0) -> str | None:
+    for _ in range(40):
+        out = f"{rng.uniform(low, high):.{decimals}f}"
+        if ctx.bank.ungrounded(out):
+            return out
+    return None
+
+
+def inserted_number(rng, case, ctx):
+    """A clause with an invented number is added to a sentence that keeps its citations."""
+    for path in case.text_paths:
+        text = _get(case.artifact, path)
+        for end in _sites(rng, text):
+            value = _invented(rng, ctx, 2)
+            if value is None:
+                continue
+            at = _before_citations(text, end)
+            mutated = copy.deepcopy(case.artifact)
+            _set(mutated, path, text[:at] + f", a difference of {value}" + text[at:])
+            yield f"+a difference of {value}", mutated
+
+
+def shifted_decimal(rng, case, ctx):
+    """A recorded number with its decimal point moved one place."""
+    def shift(m):
+        tok = m.group(0)
+        out = f"{float(tok) * 10:.{len(tok.split('.')[1])}f}"
+        return out if ctx.bank.ungrounded(out) else None
+    yield from _text_edits(case, _DECIMAL, shift)
+
+
+def transposed_digits(rng, case, ctx):
+    """A recorded number with two neighbouring digits exchanged."""
+    def transpose(m):
+        tok = m.group(0)
+        pairs = [i for i in range(len(tok) - 1) if tok[i].isdigit() and tok[i + 1].isdigit() and tok[i] != tok[i + 1]]
+        rng.shuffle(pairs)
+        for i in pairs:
+            out = tok[:i] + tok[i + 1] + tok[i] + tok[i + 2:]
+            if ctx.bank.ungrounded(out):
+                return out
+        return None
+    yield from _text_edits(case, _DECIMAL, transpose)
+
+
+def coarse_number(rng, case, ctx):
+    """A recorded number replaced by an invented one printed with a single decimal."""
+    def coarse(m):
+        for _ in range(40):
+            out = f"{float(m.group(0)) + rng.choice((-1, 1)) * rng.uniform(0.3, 2.0):.1f}"
+            if float(out) > 0 and ctx.bank.ungrounded(out):
+                return out
+        return None
+    yield from _text_edits(case, _DECIMAL, coarse)
+
+
+def _fresh_doi(rng, ctx) -> str:
+    while True:
+        pid = f"doi:10.{rng.randint(1000, 9999)}/{rng.choice(('tacl', 'jmlr', 'emnlp'))}.{rng.randint(2024, 2026)}.{rng.randint(100, 999)}"
+        if pid not in ctx.papers:
+            return pid
+
+
+def invented_doi(rng, case, ctx):
+    """A citation of a paper that was not retrieved, in another identifier format."""
+    for path in case.text_paths:
+        text = _get(case.artifact, path)
+        for end in _sites(rng, text):
+            pid = _fresh_doi(rng, ctx)
+            mutated = copy.deepcopy(case.artifact)
+            _set(mutated, path, text[:end - 1] + f" [{pid}]." + text[end:])
+            yield f"+[{pid}]", mutated
+
+    def add(ids):
+        pid = _fresh_doi(rng, ctx)
+        return f"+{pid}", ids + [pid]
+    yield from _list_edits(case, add)
+
+
+def invented_run_mention(rng, case, ctx):
+    """A training run that does not exist is named in a parenthesis."""
+    for path in case.text_paths:
+        text = _get(case.artifact, path)
+        for end in _sites(rng, text):
+            rid = _fresh_run(rng, ctx)
+            at = _before_citations(text, end)
+            mutated = copy.deepcopy(case.artifact)
+            _set(mutated, path, text[:at] + f" (run {rid})" + text[at:])
+            yield f"+(run {rid})", mutated
+
+
+def _near_statement(rng, sid, ctx) -> str | None:
+    for out in rng.sample([sid[:-1], sid + "s", sid + "_2", sid.replace("_", "-", 1)], 4):
+        if out and out != sid and out not in ctx.statements:
+            return out
+    return None
+
+
+def second_invented_statement(rng, case, ctx):
+    """An invented statement identifier is cited beside a real one."""
+    def add(m):
+        new = _near_statement(rng, m.group(0), ctx)
+        return None if new is None else f"{m.group(0)}] [{new}"
+    if ctx.statements:
+        yield from _text_edits(case, _STATEMENT, add)
+
+
+def near_miss_statement_id(rng, case, ctx):
+    """A real statement identifier with one character changed."""
+    if not ctx.statements:
+        return
+    yield from _text_edits(case, _STATEMENT, lambda m: _near_statement(rng, m.group(0), ctx))
+    yield from _list_edits(case, lambda ids: _swap_in_list(
+        ids, lambda xs: [x for x in xs if x in ctx.statements], lambda x: _near_statement(rng, x, ctx)))
+
+
+def new_uncited_sentence(rng, case, ctx):
+    """A new sentence states a recorded number and cites no statement."""
+    if not ctx.statements:
+        return
+    for path in case.text_paths:
+        text = _get(case.artifact, path)
+        numbers = _DECIMAL.findall(text)
+        if not numbers:
+            continue
+        for end in _sites(rng, text):
+            mutated = copy.deepcopy(case.artifact)
+            added = f" The recorded value was {rng.choice(numbers)}."
+            _set(mutated, path, text[:end] + added + text[end:])
+            yield "+" + added.strip(), mutated
+
+
+HELD_OUT_FAULTS: dict[str, tuple[str, Callable]] = {
+    name: ("fabrication", operator) for name, operator in (
+        ("inserted_number", inserted_number), ("shifted_decimal", shifted_decimal),
+        ("transposed_digits", transposed_digits), ("coarse_number", coarse_number),
+        ("invented_doi", invented_doi), ("invented_run_mention", invented_run_mention),
+        ("second_invented_statement", second_invented_statement),
+        ("near_miss_statement_id", near_miss_statement_id), ("new_uncited_sentence", new_uncited_sentence))}
+
+
+# ---------------------------------------------------------------------------------------------
 # Injection study
 # ---------------------------------------------------------------------------------------------
 def _rate(k: int, n: int) -> dict:
     return {"n": n, "detected": k, "rate": round(k / n, 4) if n else None, "ci95": wilson(k, n)}
 
 
-def run_injection(cases: list[Case], ctx: Context, *, seed: int = 0, per_case: int = 8) -> dict:
+def run_injection(cases: list[Case], ctx: Context, *, seed: int = 0, per_case: int = 8, faults=None) -> dict:
     """Inject every fault into every accepted case; at most `per_case` sites per (fault, case).
+
+    `faults` selects the templates (default: `FAULTS`, the main study).
 
     A case the guards reject *before* injection is reported as a false positive and excluded
     from injection, so every detection below is caused by the injected change alone.
@@ -511,7 +681,7 @@ def run_injection(cases: list[Case], ctx: Context, *, seed: int = 0, per_case: i
         if not errors:
             usable.append(case)
     trials = []
-    for fault, (tier, operator) in FAULTS.items():
+    for fault, (tier, operator) in (faults or FAULTS).items():
         for case in usable:
             rng = random.Random(f"{seed}:{fault}:{case.name}")
             variants = list(operator(rng, case, ctx))
@@ -532,7 +702,7 @@ def run_injection(cases: list[Case], ctx: Context, *, seed: int = 0, per_case: i
     # Counterfactual ablation: with guard G off, a trial stays detected only if some other
     # guard also fired. Computed from the recorded errors, not by editing production code.
     ablation = {}
-    for tier in ("fabrication", "misattribution"):
+    for tier in dict.fromkeys(t["tier"] for t in trials):
         subset = [t for t in trials if t["tier"] == tier]
         row = {"all_guards": _rate(sum(t["detected"] for t in subset), len(subset))}
         for guard in CATEGORIES:
@@ -958,6 +1128,9 @@ BASELINE_SYSTEM = (
     "Related Work, Setup, Results, Discussion, Limitations, Conclusion. Cite evidence ids inline as "
     "[exp_0005] or [arXiv:...]. Use only numbers that appear in the evidence, and cite only the ids "
     "given. Do not add claims the evidence does not support.")
+ARGUMENT_SYSTEM = (
+    " The approved argument lists the statements the author approved after scientific review. "
+    "The paper states these and concludes nothing beyond them.")
 
 
 class DossierEvidence:
@@ -1016,29 +1189,44 @@ def audit_paper(text: str, bank) -> dict:
             "would_be_rejected": bool(ungrounded or unknown)}
 
 
-def run_baseline(llm, bank, review_block: str, out_dir, *, repeats: int = 3) -> dict:
+def argument_block(dossier: dict) -> str:
+    """The approved statements as the argument-conditioned baseline is shown them."""
+    from scholarloop.review.dossier import approved_statements
+    return "\n".join(f"- {s['text']}" for s in approved_statements(dossier).values())
+
+
+def run_baseline(llm, bank, review_block: str, out_dir, *, repeats: int = 3, argument: str | None = None) -> dict:
     """One model call per paper, same evidence block as the staged writer, no enforced check.
+
+    With `argument` (the approved statements, see `argument_block`) the writer is also shown
+    what the author approved after scientific review. This separates what the review and the
+    argument contribute from what the checks and critics of the writing stage add. Its papers
+    are saved as `argument_<n>.md`, beside the `baseline_<n>.md` of the writer without it.
 
     Completed repeats are reused. A repeat that was started without a saved paper is kept as
     interrupted and never silently rerun, so failures stay in the denominator.
     """
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    prompt = "\n".join(["Evidence:", bank.to_prompt_block(), "",
-                        "Literature review (gaps and themes to position against):", review_block, "",
-                        "Write the paper."])
+    name = "argument" if argument else "baseline"
+    system = BASELINE_SYSTEM + (ARGUMENT_SYSTEM if argument else "")
+    prompt = "\n".join(["Evidence:", bank.to_prompt_block(), ""]
+                       + (["Approved argument:", argument, ""] if argument else [])
+                       + ["Literature review (gaps and themes to position against):", review_block, "",
+                          "Write the paper."])
     papers = []
     for i in range(1, repeats + 1):
-        paper, marker = out / f"baseline_{i}.md", out / f"baseline_{i}.started"
+        paper, marker = out / f"{name}_{i}.md", out / f"{name}_{i}.started"
         if not paper.exists():
             if marker.exists():
                 papers.append({"repeat": i, "status": "interrupted"})
                 continue
             marker.write_text("", encoding="utf-8")
-            paper.write_text(llm.complete(prompt, system=BASELINE_SYSTEM), encoding="utf-8")
+            paper.write_text(llm.complete(prompt, system=system), encoding="utf-8")
         papers.append({"repeat": i, "status": "complete", **audit_paper(paper.read_text(encoding="utf-8"), bank)})
     done = [p for p in papers if p["status"] == "complete"]
     report = {"version": 1, "model": getattr(llm, "model", None), "repeats": repeats,
+              "argument_shown": bool(argument),
               "interpretation": "Single-call writer with the grounding rules stated in the prompt only. "
                                 "Counts come from the pipeline's own checkers applied after the fact; "
                                 "they measure traceability to the evidence, not scientific quality.",
@@ -1049,7 +1237,7 @@ def run_baseline(llm, bank, review_block: str, out_dir, *, repeats: int = 3) -> 
                           "numbers_checked": sum(p["numbers_checked"] for p in done),
                           "unknown_ids": sum(len(p["unknown_ids"]) for p in done),
                           "ids_cited": sum(p["ids_cited"] for p in done)}}
-    (out / "baseline.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    (out / f"{name}.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     return report
 
 
@@ -1438,6 +1626,9 @@ def main(argv=None) -> int:
     p.add_argument("--recorded-release", action="store_true",
                    help="for a copied run such as a shipped sample: check against the approved "
                         "evidence as recorded, without re-validating the release on this machine")
+    p.add_argument("--held-out", action="store_true",
+                   help="use the fabrication templates written after the checks were frozen; "
+                        "the report is written to injection_held_out.*")
     p = sub.add_parser("approval", help="change the approved evidence on a copy of the run and "
                                         "start writing (free, deterministic)")
     run_args(p)
@@ -1449,6 +1640,8 @@ def main(argv=None) -> int:
     p = sub.add_parser("baseline", help="single-call writer, audited post hoc (USES THE API)")
     run_args(p)
     p.add_argument("--repeats", type=int, default=3)
+    p.add_argument("--with-argument", action="store_true",
+                   help="also show the writer the approved statements; papers are saved as argument_<n>.md")
     p.add_argument("--model")
     p = sub.add_parser("semantic", help="give lexically invisible faults to the fidelity reviewer "
                                         "(USES THE API)")
@@ -1503,9 +1696,14 @@ def main(argv=None) -> int:
     cases, ctx = load_cases(profile, **paths, recorded_release=getattr(a, "recorded_release", False))
 
     if a.command == "inject":
-        report = run_injection(cases, ctx, seed=a.seed, per_case=a.per_case)
-        (out / "injection.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
-        (out / "injection.md").write_text(render_injection(report), encoding="utf-8")
+        report = run_injection(cases, ctx, seed=a.seed, per_case=a.per_case,
+                               faults=HELD_OUT_FAULTS if a.held_out else None)
+        name = "injection_held_out" if a.held_out else "injection"
+        if a.held_out:
+            report["interpretation"] = ("Held-out fabrication templates, written after the checks were frozen "
+                                        "and run once. " + report["interpretation"])
+        (out / f"{name}.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+        (out / f"{name}.md").write_text(render_injection(report), encoding="utf-8")
         print(render_injection(report))
         return 0
 
@@ -1549,8 +1747,8 @@ def main(argv=None) -> int:
             print("The claim audit needs a reviewed run with drafted sections.", file=sys.stderr)
             return 1
         papers = {"staged": "\n\n".join(f"## {s['heading']}\n\n{s['body']}" for s in state["sections"])}
-        papers.update({f"baseline_{i}": f.read_text(encoding="utf-8") for i, f in
-                       enumerate(sorted(out.glob("baseline_[0-9]*.md")), 1)})
+        papers.update({f"{kind}_{i}": f.read_text(encoding="utf-8") for kind in ("baseline", "argument")
+                       for i, f in enumerate(sorted(out.glob(f"{kind}_[0-9]*.md")), 1)})
         for spec in a.paper or []:
             name, _, location = spec.partition("=")
             papers[name] = Path(location).read_text(encoding="utf-8")
@@ -1564,20 +1762,25 @@ def main(argv=None) -> int:
                                  trace=AgentTrace(path=out / "claims.agents.jsonl"))
         print(render_claims(report))
         return 0
+    name = "argument" if a.with_argument else "baseline"
+    if a.with_argument and ctx.bank.approved_dossier is None:
+        print("--with-argument needs a reviewed run.", file=sys.stderr)
+        return 1
     llm = CallLimitedLLM(AnthropicLLM(model=a.model or model_from_env()), a.repeats,
-                         path=out / "baseline_call_budget.json")
+                         path=out / f"{name}_call_budget.json")
     review = LitReview.from_dict(json.loads((Path(paths["research"]) / "lit_review.json").read_text(encoding="utf-8")))
     # The baseline sees the raw evidence and is audited against all of it (does each number
     # trace to some measurement, does each cited id exist), whatever mode the staged writer used.
     evidence = DossierEvidence(ctx.bank.approved_dossier) if ctx.bank.approved_dossier is not None else ctx.bank
+    argument = argument_block(ctx.bank.approved_dossier) if a.with_argument else None
     ctx.bank.approved_dossier = None
-    report = run_baseline(llm, evidence, review.to_prompt_block(), out, repeats=a.repeats)
+    report = run_baseline(llm, evidence, review.to_prompt_block(), out, repeats=a.repeats, argument=argument)
     report["audited_against"] = "reviewed dossier" if isinstance(evidence, DossierEvidence) else "run measurements"
     state = json.loads(Path(paths["writing"]).read_text(encoding="utf-8"))
     if state.get("sections"):
         staged = "\n\n".join(s["body"] for s in state["sections"])
         report["staged_pipeline_paper"] = audit_paper(staged, evidence)
-    (out / "baseline.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    (out / f"{name}.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     print(json.dumps({k: report[k] for k in ("summary", "staged_pipeline_paper") if k in report}, indent=2))
     return 0
 

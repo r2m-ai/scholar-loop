@@ -325,6 +325,31 @@ tied to the machine and paths of the run that produced it, so `--recorded-releas
 copy in this repository against its approved evidence as recorded. On your own run, leave the
 flag out, or use Evaluation & Tools in the web UI.
 
+#### Held-out templates
+
+The fabrication result above includes one rule that was added after a first measurement. To
+test the checks on faults they were not developed against, we froze them and then wrote nine
+new fabrication templates (`HELD_OUT_FAULTS` in `scholarloop/reliability.py`). They add a clause
+or a sentence where the first set replaces a token, or invent an item in another form: a number
+in a new clause, a shifted decimal point, two exchanged digits, a number with one decimal, a DOI,
+a run named in a parenthesis, a second statement identifier, a statement identifier with one
+character changed, and a new sentence without a citation. They were run once.
+
+| Run | Held-out fabrications rejected |
+|---|---|
+| Distillation | 369 of 394 |
+| AG News | 566 of 602 |
+| Digits | 525 of 569 |
+| All | 1,460 of 1,565 (93%) |
+
+Eight of the nine templates were rejected in 1,336 of 1,345 cases. The 105 faults that passed
+have three causes. In 96, an invented identifier that does not have the form of a statement
+identifier, such as `[limit_8_2]` or `[claim-x]`, stands beside a real one and is not read as a
+citation. In seven, a setup value became another number that the cited statement also contains.
+In two, the number is joined to a word by a hyphen and is not read as a number. The checks were
+not changed after this run. Reports: `reliability/injection_held_out.md` of each run; add
+`--held-out` to the command above to run it again.
+
 ### Does a change to the evidence void the approval?
 
 An approval is stored with a hash of the evidence it was given for. `scholarloop.reliability
@@ -376,6 +401,11 @@ scientific review except the approved argument, with the same rules as instructi
 | Distillation | 5 of 93 (5%) | 59 of 492 (12%) |
 | AG News | 0 of 94 (0%) | 28 of 415 (7%) |
 | Digits | 1 of 110 (1%) | 65 of 332 (20%) |
+
+A second baseline, not yet run on the recorded runs, also shows the writer the approved
+statements (`python -m scholarloop.reliability baseline --with-argument ...`, papers saved as
+`argument_<n>.md` and audited by the `claims` command with the others). It separates what the
+scientific review contributes from what the writing checks add.
 
 Lower in every run. Each paper was judged four times and the table counts judgments. With each
 quoted claim counted once, as beyond the evidence when any pass called it so, the rates are 5%,

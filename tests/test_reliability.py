@@ -151,12 +151,46 @@ def test_baseline_keeps_interrupted_repeats_in_the_denominator(run, tmp_path):
     assert again["summary"] == report["summary"]
 
 
+def test_the_argument_baseline_is_shown_the_approved_statements_and_saved_apart(reviewed_run, tmp_path):
+    from scholarloop.reliability import DossierEvidence, argument_block
+    profile, paths = reviewed_run
+    _, ctx = load_cases(profile, **paths)
+    dossier = ctx.bank.approved_dossier
+    block = argument_block(dossier)
+    assert block.startswith("- ") and "claim_" not in block                # the statements, without identifiers
+
+    class Recording(MockLLM):
+        def complete(self, prompt, system=None, **kw):
+            self.seen = (prompt, system)
+            return super().complete(prompt, system=system, **kw)
+    llm = Recording(texts=["A paper."])
+    report = run_baseline(llm, DossierEvidence(dossier), "review", tmp_path, repeats=1, argument=block)
+    assert "Approved argument:\n" + block in llm.seen[0] and "approved after scientific review" in llm.seen[1]
+    assert report["argument_shown"] and (tmp_path / "argument_1.md").read_text() == "A paper."
+    assert (tmp_path / "argument.json").exists() and not (tmp_path / "baseline_1.md").exists()
+
+
+def test_held_out_templates_change_one_site_and_are_reported_apart(reviewed_run, tmp_path):
+    from scholarloop.reliability import HELD_OUT_FAULTS
+    profile, paths = reviewed_run
+    cases, ctx = load_cases(profile, **paths)
+    assert not set(HELD_OUT_FAULTS) & set(FAULTS) and {t for t, _ in HELD_OUT_FAULTS.values()} == {"fabrication"}
+    report = run_injection(cases, ctx, seed=0, faults=HELD_OUT_FAULTS)
+    assert report["trials"] and {t["fault"] for t in report["trials"]} <= set(HELD_OUT_FAULTS)
+    assert set(report["ablation"]) == {"fabrication"}
+
+
 def test_cli_writes_reports(run, tmp_path, capsys):
     out = tmp_path / "report"
     assert main(["inject", "--profile", "profiles/image-classification.yaml", "--run", str(run["research"]),
                  "--ledger", str(run["ledger"]), "--out", str(out)]) == 0
     assert "Detection by fault" in (out / "injection.md").read_text(encoding="utf-8")
     assert json.loads((out / "injection.json").read_text(encoding="utf-8"))["version"] == 1
+    assert main(["inject", "--profile", "profiles/image-classification.yaml", "--run", str(run["research"]),
+                 "--ledger", str(run["ledger"]), "--out", str(out), "--held-out"]) == 0
+    held = (out / "injection_held_out.md").read_text(encoding="utf-8")       # written beside the main report
+    assert "Held-out fabrication templates" in held and "inserted_number" in held
+    assert "inserted_number" not in (out / "injection.md").read_text(encoding="utf-8")
     assert main(["traces", "--traces", str(tmp_path), "--out", str(out)]) == 1   # no traces present
 
 
