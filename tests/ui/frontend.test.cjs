@@ -422,7 +422,16 @@ test("a traced sentence's identifier opens the approved statement, its measureme
   const stale=h.run('statementCard("claim_a",evidence)');
   assert.match(stale,/class="trace-card stale"/);
   assert.match(stale,/Approval no longer valid/);
-  assert.match(stale,/Writing is blocked\.<\/strong> Evidence\/profile\/code changed/);
+  assert.match(stale,/<strong>Approval no longer valid\.<\/strong> Evidence\/profile\/code changed; scientific review and approval are stale\.<\/div><div><strong>Writing is blocked\.<\/strong>/);
+  assert.doesNotMatch(stale,/Evidence changed\./);
+  // The ledger now holds another score than the approved record: the card names the change.
+  evidence.dossier.runs[0].metric={seeds:[15.6,10.2]};
+  h.state.detail.entries=[{id:"protocol_ab12_adaptive",seeds:[5.6,10.2]}];
+  const changed=h.run('statementCard("claim_a",evidence)');
+  assert.match(changed,/<strong>Evidence changed\.<\/strong> adaptive, a per-seed score: 15\.6 → 5\.6\.<\/div><div><strong>Approval no longer valid/);
+  assert.match(changed,/<i class="changed"><s>15\.6<\/s> 5\.6<\/i><i>10\.2<\/i>/);
+  h.state.detail.entries=[{id:"protocol_ab12_adaptive",seeds:[15.6,10.2]}];
+  assert.doesNotMatch(h.run('statementCard("claim_a",evidence)'),/Evidence changed|class="changed"/);
 });
 
 test("the traced paper is read with its approved evidence; other documents make one request",async()=>{

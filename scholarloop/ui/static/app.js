@@ -551,16 +551,25 @@ function statementCard(id, evidence, sentence="") {
   const d=evidence?.dossier||{}, s=approvedStatements(d)[id], stale=state.detail.review?.release_error, release=evidence?.release||{};
   if(!s)return "";
   const files=new Set((state.detail.artifacts||[]).map(f=>f.path)), runs=Object.fromEntries((d.runs||[]).map(r=>[r.id,r]));
+  const ledger=Object.fromEntries((state.detail.entries||[]).map(e=>[e.id,e])), same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
   const bound=(s.measurements||[]).map(ref=>d.measurements?.[ref]).filter(Boolean);
+  const armOf=m=>String(m.run_id).replace(/^protocol_[0-9a-f]+_/,"").replace(/^protocol:.+$/,"protocol analysis");
+  // Per-seed scores recorded now, when they differ from the approved ones. Only where the approved
+  // measurement is the training record's own list of scores, so an unchanged record never differs.
+  const drift=m=>same(runs[m.run_id]?.metric?.seeds,m.seeds)&&Array.isArray(ledger[m.run_id]?.seeds)&&!same(ledger[m.run_id].seeds,m.seeds)?ledger[m.run_id].seeds:null;
+  const changes=bound.flatMap(m=>{const now=drift(m);if(!now)return [];
+    return now.length===m.seeds.length?m.seeds.flatMap((v,i)=>v===now[i]?[]:[`${armOf(m)}, a per-seed score: ${figure(v)} → ${figure(now[i])}`]):[`${armOf(m)}: the per-seed scores`];});
   const tiles=bound.map(m=>{
-    const run=runs[m.run_id], record=`registry/${m.run_id}.json`, arm=String(m.run_id).replace(/^protocol_[0-9a-f]+_/,"").replace(/^protocol:.+$/,"protocol analysis");
+    const run=runs[m.run_id], record=`registry/${m.run_id}.json`, arm=armOf(m), now=drift(m), paired=now&&now.length===m.seeds.length;
     return `<div class="trace-tile"><span class="trace-arm">${esc(arm)}</span><b>${esc(figure(m.value))}</b><small>${esc(m.key)}${m.std!=null?` · SD ${esc(figure(m.std))}`:""}</small>`+
-      (m.seeds?.length?`<div class="trace-seeds"><span>Per seed</span>${m.seeds.map(v=>`<i>${esc(figure(v))}</i>`).join("")}</div>`:"")+
-      `<div class="trace-record"><span class="mono" title="${esc(m.run_id)}">${esc(m.run_id)}</span>${run?.candidate_id?`<span class="mono">code ${esc(String(run.candidate_id).slice(0,12))}</span>`:""}${files.has(record)?artifactButton(record,"Training record","ghost small"):""}</div></div>`;
+      (m.seeds?.length?`<div class="trace-seeds"><span>Per seed</span>${m.seeds.map((v,i)=>paired&&now[i]!==v?`<i class="changed"><s>${esc(figure(v))}</s> ${esc(figure(now[i]))}</i>`:`<i>${esc(figure(v))}</i>`).join("")}</div>`:"")+
+      `<div class="trace-record"><span class="mono" title="${esc(m.run_id)}">${esc(m.run_id)}</span>${run?.candidate_id?`<span class="mono">code ${esc(String(run.candidate_id).slice(0,12))}</span>`:""}${files.has(record)?artifactButton(record,"Record","ghost small"):""}</div></div>`;
   }).join("");
   const other=(s.evidence||[]).filter(e=>!bound.some(m=>m.run_id===e));
   return `<div class="trace-card${stale?" stale":""}"><div class="trace-card-head"><div><div class="idea-kicker">${esc(s.group)} · approved statement</div><h3>${esc(id).replace(/_/g,"_<wbr>")}</h3></div>${stale?tag("Approval no longer valid","red"):tag("Approved","green")}</div>`+
-    (stale?`<div class="notice error"><strong>Writing is blocked.</strong> ${esc(stale)}. Review the evidence and approve it again.</div>`:"")+
+    (stale||changes.length?`<div class="notice error trace-chain">`+
+      (changes.length?`<div><strong>Evidence changed.</strong> ${changes.slice(0,3).map(esc).join("; ")}${changes.length>3?`; and ${changes.length-3} more`:""}.</div>`:"")+
+      (stale?`<div><strong>Approval no longer valid.</strong> ${esc(stale)}.</div><div><strong>Writing is blocked.</strong> Review the evidence and approve it again.</div>`:"")+`</div>`:"")+
     (sentence?`<div class="trace-label">Sentence in the paper</div><blockquote>${esc(sentence)}</blockquote>`:"")+
     `<div class="trace-label">Statement as approved</div><p class="trace-text">${esc(s.text)}</p>`+
     (tiles?`<div class="trace-label">Measurements bound to it</div><div class="trace-tiles">${tiles}</div>`:"")+

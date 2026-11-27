@@ -529,6 +529,11 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .trace-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .trace-card-head h3 { font-family: var(--font-heading); font-size: 19px; font-weight: 400; line-height: 1.25; overflow-wrap: anywhere; }
 .trace-card .notice { margin: 0 0 12px; }
+.trace-chain > div + div { margin-top: 4px; }
+.trace-seeds i.changed { color: var(--red); border-color: #e7c5bc; background: var(--red-soft); }
+.trace-seeds i.changed s { opacity: .7; }
+/* The arm name above is the end of the run id; the full id is the element's title and is in the record. */
+.trace-record .mono:first-child { flex-basis: 100%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .trace-label { font-size: 10px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); margin: 12px 0 5px; }
 .trace-card blockquote { margin: 0; padding: 6px 12px; border-left: 3px solid #f2c94c; background: var(--surface); }
 .trace-text { margin: 0; }
