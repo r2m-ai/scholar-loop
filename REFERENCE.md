@@ -422,8 +422,8 @@ scientific review except the approved argument, with the same rules as instructi
 | AG News | 0 of 94 (0%) | 28 of 415 (7%) |
 | Digits | 1 of 110 (1%) | 65 of 332 (20%) |
 
-A second baseline, not yet run on the recorded runs, also shows the writer the approved
-statements (`python -m scholarloop.reliability baseline --with-argument ...`, papers saved as
+A second baseline is available and has not been run on the recorded runs. It also shows the
+writer the approved statements (`python -m scholarloop.reliability baseline --with-argument ...`, papers saved as
 `argument_<n>.md` and audited by the `claims` command with the others). It separates what the
 scientific review contributes from what the writing checks add.
 
