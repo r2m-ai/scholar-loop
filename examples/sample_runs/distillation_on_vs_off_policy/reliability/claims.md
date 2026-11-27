@@ -46,3 +46,15 @@ Each quoted claim counted once per paper, and as beyond the evidence when any pa
 | staged | 37 | 2 (5%) |
 | baseline | 178 | 24 (13%) |
 | sparse | 129 | 29 (22%) |
+
+What each paper covers. Supported: distinct claims that no pass called beyond the evidence. Run scores stated: scores of recorded training runs whose value the paper prints.
+
+| paper | words | distinct claims | supported | supported per 1,000 words | run scores stated |
+|---|---|---|---|---|---|
+| staged | 3238 | 37 | 35 | 10.8 | 6/6 |
+| baseline_1 | 2241 | 47 | 39 | 17.4 | 6/6 |
+| baseline_2 | 2550 | 75 | 62 | 24.3 | 6/6 |
+| baseline_3 | 2386 | 56 | 53 | 22.2 | 6/6 |
+| sparse_1 | | 48 | 36 | | |
+| sparse_2 | | 42 | 33 | | |
+| sparse_3 | | 39 | 31 | | |

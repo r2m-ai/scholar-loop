@@ -1137,24 +1137,48 @@ def _writer(paper: str) -> str:                # baseline_2 -> baseline; staged 
     return head if head and tail.isdigit() else paper
 
 
-def distinct_claims(out_dir, papers, passes: int) -> dict[str, dict]:
-    """Per writer, each quoted claim counted once.
+def stated_scores(dossier: dict, text: str) -> tuple[int, int]:
+    """How many training-run scores of the evidence a paper states, and how many there are.
+
+    A score is a measurement of a recorded training run; differences computed over a protocol
+    are left out, because a paper may word them in many ways. A score counts as stated when the
+    paper prints its value with the decimals that value needs, up to two: 12.88 is not matched
+    by 12.9, and 14.0 is matched by 14.0 or 14.00.
+    """
+    runs = {r.get("id") for r in dossier.get("runs", [])}
+    values = [m["value"] for m in dossier.get("measurements", {}).values()
+              if m.get("run_id") in runs and isinstance(m.get("value"), (int, float))]
+    printed = [(float(t), len(t.partition(".")[2])) for t in set(re.findall(r"(?<![\w.])\d+\.\d+", text))]
+
+    def stated(value):
+        needs = max(1, len(f"{abs(value):.2f}".rstrip("0").partition(".")[2]))
+        return any(d >= needs and abs(round(abs(value), d) - shown) < 1e-9 for shown, d in printed)
+    return sum(stated(v) for v in values), len(values)
+
+
+def paper_summaries(out_dir, dossier: dict, papers: dict, passes: int) -> list[dict]:
+    """Per paper, each quoted claim counted once, and the training-run scores it states.
 
     Every pass extracts its own claims, so a sentence quoted in each pass is judged `passes`
     times. Here a quote counts once per paper, and as beyond the evidence when any pass called
     it so. Quotes are compared without case and punctuation; two passes that quote different
-    spans of one sentence still count as two claims.
+    spans of one sentence still count as two claims. `papers` maps a name to its text, or to
+    None when only the judgments are on file.
     """
-    out, found = Path(out_dir), {}
-    for name in papers:
+    out, found = Path(out_dir), []
+    for name, text in papers.items():
         seen: dict[str, bool] = {}
         for n in range(1, passes + 1):
             for c in json.loads((out / f"claims_{name}_{n}.json").read_text(encoding="utf-8"))["claims"]:
                 key = re.sub(r"\W+", " ", c["quote"].lower()).strip()
                 seen[key] = seen.get(key, False) or c["verdict"] != "supported"
-        t = found.setdefault(_writer(name), {"distinct_claims": 0, "distinct_beyond": 0})
-        t["distinct_claims"] += len(seen)
-        t["distinct_beyond"] += sum(seen.values())
+        row = {"paper": name, "distinct_claims": len(seen), "distinct_beyond": sum(seen.values())}
+        if text is not None:
+            words = len(blind_paper(text).split())
+            stated, scores = stated_scores(dossier, text)
+            row.update(words=words, supported_per_1000_words=round(1000 * (len(seen) - sum(seen.values())) / words, 1),
+                       scores_stated=stated, scores=scores)
+        found.append(row)
     return found
 
 
@@ -1173,7 +1197,7 @@ def run_claim_audit(llm, dossier: dict, papers: dict[str, str], out_dir, *, pass
             claims = json.loads(path.read_text(encoding="utf-8"))["claims"]
             counts = {v: sum(c["verdict"] == v for c in claims) for v in VERDICTS}
             rows.append({"paper": name, "pass": n, "words": len(paper.split()), "claims": len(claims), **counts})
-    distinct = distinct_claims(out, papers, passes)
+    summaries = paper_summaries(out, dossier, papers, passes)
 
     def total(prefix):
         mine = [r for r in rows if _writer(r["paper"]) == prefix]
@@ -1181,7 +1205,9 @@ def run_claim_audit(llm, dossier: dict, papers: dict[str, str], out_dir, *, pass
         beyond = sum(r["claims"] - r["supported"] for r in mine)
         return {"audits": len(mine), "claims": claims, "beyond_evidence": beyond,
                 "rate": round(beyond / claims, 4) if claims else None,
-                "interval_95": wilson(beyond, claims) if claims else None, **distinct[prefix]}
+                "interval_95": wilson(beyond, claims) if claims else None,
+                **{k: sum(p[k] for p in summaries if _writer(p["paper"]) == prefix)
+                   for k in ("distinct_claims", "distinct_beyond")}}
     report = {"version": 1, "model": getattr(llm, "model", None), "passes": passes,
               "interpretation": "One judge, the same instructions for every paper, pipeline marks removed. "
                                 "A claim counts as beyond the evidence when the judge calls it overstated, "
@@ -1189,7 +1215,8 @@ def run_claim_audit(llm, dossier: dict, papers: dict[str, str], out_dir, *, pass
                                 "reviewers that approved the staged paper's statements, so agreement between "
                                 "them is not independent confirmation. Claims within a paper are not "
                                 "independent, so the intervals are too narrow.",
-              "rows": rows, "writers": {g: total(g) for g in dict.fromkeys(_writer(r["paper"]) for r in rows)}}
+              "rows": rows, "papers": summaries,
+              "writers": {g: total(g) for g in dict.fromkeys(_writer(r["paper"]) for r in rows)}}
     (out / "claims.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     (out / "claims.md").write_text(render_claims(report), encoding="utf-8")
     return report
@@ -1213,6 +1240,16 @@ def render_claims(report: dict) -> str:
                       "called it so:", "", "| writer | distinct claims | beyond the evidence |", "|---|---|---|"]
         lines += [f"| {name} | {t['distinct_claims']} | {t['distinct_beyond']} "
                   f"({t['distinct_beyond'] / t['distinct_claims']:.0%}) |" for name, t in counted.items()]
+    if report.get("papers"):
+        lines += ["", "What each paper covers. Supported: distinct claims that no pass called beyond the evidence. "
+                      "Run scores stated: scores of recorded training runs whose value the paper prints.", "",
+                  "| paper | words | distinct claims | supported | supported per 1,000 words | run scores stated |",
+                  "|---|---|---|---|---|---|"]
+        for p in report["papers"]:
+            supported = p["distinct_claims"] - p["distinct_beyond"]
+            rest = (f"{p['words']} | {p['distinct_claims']} | {supported} | {p['supported_per_1000_words']} | "
+                    f"{p['scores_stated']}/{p['scores']}") if "words" in p else f"| {p['distinct_claims']} | {supported} | |"
+            lines.append(f"| {p['paper']} | {rest} |")
     return "\n".join(lines) + "\n"
 
 

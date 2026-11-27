@@ -279,6 +279,19 @@ def test_claim_audit_quotes_the_paper_blind_and_counts_claims_beyond_the_evidenc
     assert (base["claims"], base["distinct_claims"], base["distinct_beyond"]) == (4, 2, 1)
     assert two["writers"]["staged"]["distinct_claims"] == 1
     assert "| baseline | 2 | 1 (50%) |" in render_claims(two)
+    paper = {p["paper"]: p for p in two["papers"]}["baseline_1"]          # one supported claim in 11 words
+    assert (paper["words"], paper["distinct_claims"], paper["supported_per_1000_words"]) == (11, 2, 90.9)
+    assert paper["scores"] >= paper["scores_stated"] and "run scores stated" in render_claims(two)
+
+
+def test_a_run_score_is_stated_only_at_the_precision_its_value_needs():
+    from scholarloop.reliability import stated_scores
+    dossier = {"runs": [{"id": "a"}, {"id": "b"}],
+               "measurements": {"a::m": {"run_id": "a", "value": 12.88}, "b::m": {"run_id": "b", "value": 14.0},
+                                "p::d": {"run_id": "protocol:x", "value": -1.12}}}      # a difference is not a run score
+    assert stated_scores(dossier, "The arms scored 12.88 and 14.00.") == (2, 2)
+    assert stated_scores(dossier, "The arms scored 12.9 and 14.0, a gap of 1.12.") == (1, 2)
+    assert stated_scores(dossier, "Section 14 reports 112.88 and 4.0.") == (0, 2)
 
 
 def ClaimBlock(dossier):

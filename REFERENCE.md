@@ -379,7 +379,13 @@ scientific review except the approved argument, with the same rules as instructi
 
 Lower in every run. Each paper was judged four times and the table counts judgments. With each
 quoted claim counted once, as beyond the evidence when any pass called it so, the rates are 5%,
-0% and 2% against 13%, 9% and 21% (`reliability/claims.md` of each run). The caveats: one
+0% and 2% against 13%, 9% and 21% (`reliability/claims.md` of each run).
+
+The lower rate does not come from reporting less. The ScholarLoop papers are longer (2,745 to
+3,273 words against 2,160 to 2,550) and print the score of every recorded training run but one
+(6 of 6, 30 of 30 and 28 of 29; the single-call papers 6 of 6, 30 of 30 and 17 to 20 of 29).
+They make fewer result claims per 1,000 words: 11 to 15 supported claims against 15 to 26. The
+same reports list these figures per paper. The caveats: one
 ScholarLoop paper per run, intervals that overlap on distillation, and a judge from the same
 model family as the reviewers. Two people then labelled a
 blinded sample of 50 of these claims: they agreed with each other on 41 and with the judge on 39
