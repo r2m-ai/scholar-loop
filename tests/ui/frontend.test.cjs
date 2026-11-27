@@ -390,3 +390,62 @@ test("a direction leads with its open question; an archive with no tasks shows n
   h.state.detail.config.readonly=true;
   assert.equal(h.run("jobPanel()"),"");
 });
+
+test("a traced sentence's identifier opens the approved statement, its measurements and their records",()=>{
+  const h=harness();
+  const evidence={release:{input_hash:"5d8c42ead3da09f5",author_decision:{actor:"A. Researcher"}},dossier:{
+    argument:{question:"Q?",method_summary:"M.",limitations:["Only one task."],setup:[{id:"setup_task",text:"The task.",evidence:["profile"]}],
+      related_work:[{id:"related_gkd",text:"GKD.",papers:["arXiv:2306.13649"]}],
+      claims:[{id:"claim_a",text:"A averaged 12.88 against 9.04 <b>.",kind:"comparison",evidence:["protocol_ab12_adaptive","exp_0002"],measurements:["protocol_ab12_adaptive::err.full","missing::err.full"]}]},
+    measurements:{"protocol_ab12_adaptive::err.full":{run_id:"protocol_ab12_adaptive",key:"err.full",value:12.88,std:2.229798,seeds:[15.6,10.2]}},
+    runs:[{id:"protocol_ab12_adaptive",candidate_id:"a325c9cc091fd2dcaa9a"}]}};
+  h.context.evidence=evidence;
+  h.state.detail.artifacts=[{path:"registry/protocol_ab12_adaptive.json",size:1}];
+  assert.deepEqual(Object.keys(h.run("approvedStatements(evidence.dossier)")),["claim_a","setup_task","related_gkd","scope_question","scope_method","limit_1"]);
+  const traced=h.run('traceRefs("<p>A beat B [claim_a]. See [0, 1] and [unknown_id] [limit_1].</p>",approvedStatements(evidence.dossier))');
+  assert.match(traced,/<button type="button" class="trace-ref" data-statement="claim_a">\[claim_a\]<\/button>/);
+  assert.match(traced,/data-statement="limit_1"/);
+  assert.match(traced,/See \[0, 1\] and \[unknown_id\] /);
+  const card=h.run('statementCard("claim_a",evidence,"A beat B <i>")');
+  assert.match(card,/Result · approved statement/);
+  assert.match(card,/A beat B &lt;i&gt;/);
+  assert.match(card,/A averaged 12\.88 against 9\.04 &lt;b&gt;\./);
+  assert.match(card,/<span class="trace-arm">adaptive<\/span><b>12\.88<\/b><small>err\.full · SD 2\.2298<\/small>/);
+  assert.match(card,/<i>15\.6<\/i><i>10\.2<\/i>/);
+  assert.match(card,/code a325c9cc091f</);
+  assert.match(card,/data-file="registry\/protocol_ab12_adaptive\.json"/);
+  assert.match(card,/Other evidence.*exp_0002/);
+  assert.match(card,/Approved by A\. Researcher · evidence version 5d8c42ead3da</);
+  assert.match(card,/class="tag green">Approved</);
+  assert.equal(h.run('statementCard("no_such_statement",evidence)'),"");
+  h.state.detail.review.release_error="Evidence/profile/code changed; scientific review and approval are stale";
+  const stale=h.run('statementCard("claim_a",evidence)');
+  assert.match(stale,/class="trace-card stale"/);
+  assert.match(stale,/Approval no longer valid/);
+  assert.match(stale,/Writing is blocked\.<\/strong> Evidence\/profile\/code changed/);
+});
+
+test("the traced paper is read with its approved evidence; other documents make one request",async()=>{
+  const h=harness(), requests=pendingRequests(h);
+  h.state.detail.writing={stage:"reviewed",artifacts:{"paper_traced.md":"m/paper_traced.md","approved_evidence.json":"m/approved_evidence.json"}};
+  const reading=h.run('showArtifact("paper_traced.md")');
+  await new Promise(r=>setImmediate(r));
+  assert.equal(requests.length,1);
+  requests[0].finish({text:"Lower is better [scope_method]. Not a statement [nope]."});
+  await new Promise(r=>setImmediate(r));
+  assert.equal(requests.length,2);
+  assert.match(requests[1].url,/approved_evidence\.json/);
+  requests[1].finish({text:JSON.stringify({dossier:{argument:{method_summary:"M."}},release:{}})});
+  await reading;
+  const html=h.node("#artifact-dialog").innerHTML;
+  assert.match(html,/Select an identifier/);
+  assert.match(html,/<button type="button" class="trace-ref" data-statement="scope_method">\[scope_method\]<\/button>/);
+  assert.match(html,/Not a statement \[nope\]/);
+  assert.match(html,/id="trace-pane"/);
+  h.run('showArtifact("paper.md")');
+  await new Promise(r=>setImmediate(r));
+  assert.equal(requests.length,3);
+  requests[2].finish({text:"Plain [scope_method]."});
+  await new Promise(r=>setImmediate(r));
+  assert.doesNotMatch(h.node("#artifact-dialog").innerHTML,/trace-ref|trace-pane/);
+});

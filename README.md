@@ -196,8 +196,10 @@ look at everything without spending anything.
 2. **Research Ideas**: read each idea's hypothesis, compare tournament ratings, open a source on arXiv.
 3. **Experiments**: see one bar per arm and the record of every run.
 4. **Scientific Review**: read the verdict, then unfold any issue to see how it was closed.
-5. **Writing**: open the manuscript, then the *sentence-by-sentence trace* to see the approved
-   statement behind each sentence, and the *evidence map* to reach its runs and code versions.
+5. **Writing**: open the manuscript, then the *sentence-by-sentence trace*. Select the identifier
+   that ends a sentence to see the approved statement behind it, the measurements bound to that
+   statement with their per-seed scores, and each training record and code version. The
+   *evidence map* lists the same bindings for every statement.
 
 ### Run your own study
 

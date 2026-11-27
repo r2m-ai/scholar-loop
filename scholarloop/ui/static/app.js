@@ -531,13 +531,76 @@ function markdown(text) {
   }
   closeList();if(buffer.length)out+=`<pre><code>${esc(buffer.join("\n"))}</code></pre>`;return out;
 }
+// A traced paper ends each sentence with the identifier of the approved statement it cites.
+// Selecting an identifier shows that statement, the measurements bound to it and their training records.
+function approvedStatements(dossier) {
+  // The same listing as approved_statements() in review/dossier.py.
+  const a=dossier?.argument||{}, out={};
+  for(const c of a.claims||[])out[c.id]={...c,group:"Result"};
+  for(const s of a.setup||[])out[s.id]={...s,measurements:[],group:"Setup"};
+  for(const w of a.related_work||[])out[w.id]={id:w.id,text:w.text,evidence:w.papers||[],measurements:[],group:"Related work"};
+  for(const [id,text] of [["scope_question",a.question],["scope_method",a.method_summary]])if(text)out[id]={id,text,evidence:["profile"],measurements:[],group:"Scope"};
+  (a.limitations||[]).forEach((text,i)=>{out[`limit_${i+1}`]={id:`limit_${i+1}`,text,evidence:[],measurements:[],group:"Limitation"};});
+  return out;
+}
+function traceRefs(html, known) {
+  return html.replace(/\[([a-z][a-z0-9_]*)\]/g,(all,id)=>known[id]?`<button type="button" class="trace-ref" data-statement="${id}">${all}</button>`:all);
+}
+const figure = v => typeof v==="number"?String(Number(v.toFixed(4))):String(v??"—");
+function statementCard(id, evidence, sentence="") {
+  const d=evidence?.dossier||{}, s=approvedStatements(d)[id], stale=state.detail.review?.release_error, release=evidence?.release||{};
+  if(!s)return "";
+  const files=new Set((state.detail.artifacts||[]).map(f=>f.path)), runs=Object.fromEntries((d.runs||[]).map(r=>[r.id,r]));
+  const bound=(s.measurements||[]).map(ref=>d.measurements?.[ref]).filter(Boolean);
+  const tiles=bound.map(m=>{
+    const run=runs[m.run_id], record=`registry/${m.run_id}.json`, arm=String(m.run_id).replace(/^protocol_[0-9a-f]+_/,"").replace(/^protocol:.+$/,"protocol analysis");
+    return `<div class="trace-tile"><span class="trace-arm">${esc(arm)}</span><b>${esc(figure(m.value))}</b><small>${esc(m.key)}${m.std!=null?` · SD ${esc(figure(m.std))}`:""}</small>`+
+      (m.seeds?.length?`<div class="trace-seeds"><span>Per seed</span>${m.seeds.map(v=>`<i>${esc(figure(v))}</i>`).join("")}</div>`:"")+
+      `<div class="trace-record"><span class="mono" title="${esc(m.run_id)}">${esc(m.run_id)}</span>${run?.candidate_id?`<span class="mono">code ${esc(String(run.candidate_id).slice(0,12))}</span>`:""}${files.has(record)?artifactButton(record,"Training record","ghost small"):""}</div></div>`;
+  }).join("");
+  const other=(s.evidence||[]).filter(e=>!bound.some(m=>m.run_id===e));
+  return `<div class="trace-card${stale?" stale":""}"><div class="trace-card-head"><div><div class="idea-kicker">${esc(s.group)} · approved statement</div><h3>${esc(id).replace(/_/g,"_<wbr>")}</h3></div>${stale?tag("Approval no longer valid","red"):tag("Approved","green")}</div>`+
+    (stale?`<div class="notice error"><strong>Writing is blocked.</strong> ${esc(stale)}. Review the evidence and approve it again.</div>`:"")+
+    (sentence?`<div class="trace-label">Sentence in the paper</div><blockquote>${esc(sentence)}</blockquote>`:"")+
+    `<div class="trace-label">Statement as approved</div><p class="trace-text">${esc(s.text)}</p>`+
+    (tiles?`<div class="trace-label">Measurements bound to it</div><div class="trace-tiles">${tiles}</div>`:"")+
+    (other.length?`<div class="trace-label">Other evidence</div><div class="trace-sources">${other.map(e=>`<span class="mono">${esc(e)}</span>`).join("")}</div>`:"")+
+    `<div class="trace-card-foot">${release.author_decision?.actor?`Approved by ${esc(release.author_decision.actor)}`:"Approval record"}${release.input_hash?` · evidence version ${esc(String(release.input_hash).slice(0,12))}`:""}</div></div>`;
+}
+function showStatement(ref) {
+  const pane=$("#trace-pane"), evidence=state.evidence?.data;if(!pane||!evidence)return;
+  document.querySelectorAll(".trace-ref.selected").forEach(e=>e.classList.remove("selected"));ref.classList.add("selected");
+  // The sentence runs from the previous identifier in the paragraph, or the paragraph's start, to this one.
+  const isRef=n=>n?.nodeType===1&&n.classList.contains("trace-ref");
+  let first=ref;
+  for(let n=ref.previousSibling;n&&(isRef(n)||(n.nodeType===3&&!n.nodeValue.trim()));n=n.previousSibling)if(isRef(n))first=n;
+  let before=first.previousSibling;while(before&&!isRef(before))before=before.previousSibling;
+  const range=document.createRange(), head=before?before.nextSibling:first.parentNode.firstChild, tail=first.previousSibling;
+  if(head?.nodeType===3)range.setStart(head,head.nodeValue.match(/^[\s.,;:)]*/)[0].length);else if(before)range.setStartAfter(before);else range.setStart(first.parentNode,0);
+  if(tail?.nodeType===3&&(tail!==head||tail.nodeValue.trim()))range.setEnd(tail,tail.nodeValue.replace(/\s+$/,"").length);else range.setEndBefore(first);
+  if(typeof CSS!=="undefined"&&CSS.highlights&&typeof Highlight!=="undefined")CSS.highlights.set("trace-sentence",new Highlight(range));
+  pane.innerHTML=statementCard(ref.dataset.statement,evidence,range.toString().trim());pane.hidden=false;pane.scrollTop=0;
+  // Opening the pane reflows the paper; bring the sentence back into view without moving the page behind.
+  const paper=ref.closest(".artifact-content");
+  if(paper)paper.scrollTop+=ref.getBoundingClientRect().top-paper.getBoundingClientRect().top-paper.clientHeight/2;
+}
 async function showArtifact(path) {
   const run=state.run, navigation=state.navigation, request=++state.artifactRequest;
   path=state.detail.writing.artifacts?.[path]||path;
-  const result=await api(`/api/runs/${encodeURIComponent(run)}/artifact?path=${encodeURIComponent(path)}`);
+  const read=file=>api(`/api/runs/${encodeURIComponent(run)}/artifact?path=${encodeURIComponent(file)}`);
+  const result=await read(path);
+  // The traced paper is read against the evidence approved for it; without that file it stays plain text.
+  const source=path.split("/").at(-1)==="paper_traced.md"&&state.detail.writing.artifacts?.["approved_evidence.json"];
+  let known=null;
+  if(source){
+    try{if(state.evidence?.key!==run+"\n"+source)state.evidence={key:run+"\n"+source,data:JSON.parse((await read(source)).text)};known=approvedStatements(state.evidence.data.dossier);}catch(error){known=null;}
+  }
   if(navigation!==state.navigation||request!==state.artifactRequest)return;
   state.selectedFile=path;const el=$("#artifact-dialog");el.className="artifact-dialog";
-  el.innerHTML=`<div class="dialog-header"><div><h2 id="artifact-title">${esc(path.split("/").at(-1))}</h2><p>${esc(path)}</p></div><button class="btn ghost icon-only" data-close aria-label="Close document">${icon("close")}</button></div><article class="artifact-content">${path.endsWith(".md")?markdown(result.text):`<pre>${esc(result.text)}</pre>`}</article>`;
+  if(typeof CSS!=="undefined"&&CSS.highlights)CSS.highlights.delete("trace-sentence");
+  const body=path.endsWith(".md")?markdown(result.text):`<pre>${esc(result.text)}</pre>`;
+  el.innerHTML=`<div class="dialog-header"><div><h2 id="artifact-title">${esc(path.split("/").at(-1))}</h2><p>${esc(path)}${known?" · Select an identifier to see the approved statement behind a sentence.":""}</p></div><button class="btn ghost icon-only" data-close aria-label="Close document">${icon("close")}</button></div>`+
+    (known?`<div class="trace-layout"><article class="artifact-content">${traceRefs(body,known)}</article><aside class="trace-pane" id="trace-pane" aria-label="Approved statement" hidden></aside></div>`:`<article class="artifact-content">${body}</article>`);
   if(!el.open)el.showModal();
 }
 async function updateLog() {
@@ -567,6 +630,7 @@ document.addEventListener("click",async e=>{
   const b=e.target.closest("button, a");if(!b||b.disabled)return;
   try{
     if(b.hasAttribute("data-close")){b.closest("dialog").close();return;}
+    if(b.dataset.statement){showStatement(b);return;}
     if(b.dataset.file){await showArtifact(b.dataset.file);return;}
     if(b.dataset.action){showAction(b.dataset.action,JSON.parse(b.dataset.preset||"{}"));return;}
     if(b.dataset.delete){confirmDelete(b.dataset.delete);return;}
