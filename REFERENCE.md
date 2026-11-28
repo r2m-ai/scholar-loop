@@ -373,11 +373,18 @@ artifacts are unchanged. This is a later improvement, reported apart: the held-o
 ### Does a change to the evidence void the approval?
 
 An approval is stored with a hash of the evidence it was given for. `scholarloop.reliability
-approval` copies a run, changes one record at a time, and starts the writing stage on the copy.
-A change counts as blocked when the writer makes no model call. The changed evidence is then
-reviewed again, with the approved argument and the four critics' recorded verdicts in place of
-the critics: either the review's own checks refuse it, or it is approved again and writing is
-started once more.
+approval` copies a run, changes one covered record at a time (the hashed evidence or the
+approval record itself), and starts the writing stage on the copy. The study separates three
+guarantees:
+
+- **Approval invalidation.** The old approval no longer holds. A change counts as blocked when
+  the writer makes no model call. This held for all 675 changes.
+- **Evidence revalidation.** The changed evidence is reviewed again, with the approved argument
+  and the four critics' recorded verdicts in place of the critics: either the review's own
+  checks refuse it (506), or it is approved again and writing is started once more (169). Only
+  the deterministic part of the review is tested.
+- **Scientific reconsideration.** Whether the conclusions still hold on the changed evidence.
+  The study does not test this: no critic reads the changed evidence.
 
 | What changed | Changes | Writing blocked | Review refuses the change | Approved again, writing starts |
 |---|---|---|---|---|
@@ -393,8 +400,7 @@ started once more.
 By run, the totals are 112 (distillation), 274 (AG News) and 289 (Digits). The unchanged copies
 started writing, and after each change was undone writing started again in every case. A
 review refuses a change when a record no longer matches its hash or a statement no longer
-matches its measurements. The second review replays the critics, so it tests the gate and the
-review's deterministic checks, not what a critic would say about the new evidence.
+matches its measurements.
 
 The hash has a boundary. It covers the training entry point and the scorer, and a frozen
 protocol also covers every other source file of the engine. AG News ran no protocol, and there a
