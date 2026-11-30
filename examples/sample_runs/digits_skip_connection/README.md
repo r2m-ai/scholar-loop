@@ -12,7 +12,7 @@ higher rate it did (2.58 against 2.70); at the lower rate it did not (2.91 again
 approved argument says the protocol neither supports nor falsifies the prediction.
 
 Scientific review took seven rounds and two author approvals. The simulated reviewers gave the
-paper 2.7 out of 10. Model spend through the reviewed paper: $25.66.
+paper 2.7 out of 10.
 
 [`../digits_hyperparameter_tuning`](../digits_hyperparameter_tuning/) is a different, earlier run on the
 same engine, in which the picked idea was never tested.

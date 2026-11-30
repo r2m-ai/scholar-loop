@@ -11,7 +11,7 @@ long schedule showed no consistent effect. The argument records that the compara
 named, tuned hidden dropout with weight decay, never ran.
 
 Scientific review took two rounds and one author approval. The simulated reviewers gave the
-paper 2.7 out of 10. Model spend through the reviewed paper: $13.39.
+paper 2.7 out of 10.
 
 Open it in the web UI: start `python3 -m scholarloop.ui` from the repository root and click
 **Explore a real run**. The run is read-only there.

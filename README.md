@@ -324,14 +324,11 @@ a paper traceable, and they have not been shown to make the research better. See
 Each went from a one-sentence steer to a reviewed paper. All three open in the web UI, and their
 files are in [`examples/sample_runs/`](examples/sample_runs/).
 
-| Run | What was asked | What the evidence said | Review rounds / approvals | Cost |
-|---|---|---|---|---|
-| [Distillation](examples/sample_runs/distillation_on_vs_off_policy/) | does an adaptive switch from teacher to student prefixes help | the registered prediction was falsified | 10 / 3 | $34.40 |
-| [AG News](examples/sample_runs/agnews_regularizers/) | which boosting regularizers transfer to a small text classifier | partly held; the named comparator never ran | 2 / 1 | $13.39 |
-| [Digits](examples/sample_runs/digits_skip_connection/) | does a skip connection change a shallow MLP's final error | neither supported nor falsified | 7 / 2 | $25.66 |
-
-Cost is the spend counted against the cap when the reviewed paper was finished. The evaluation
-requests made afterwards are not included.
+| Run | What was asked | What the evidence said | Review rounds / approvals |
+|---|---|---|---|
+| [Distillation](examples/sample_runs/distillation_on_vs_off_policy/) | does an adaptive switch from teacher to student prefixes help | the registered prediction was falsified | 10 / 3 |
+| [AG News](examples/sample_runs/agnews_regularizers/) | which boosting regularizers transfer to a small text classifier | partly held; the named comparator never ran | 2 / 1 |
+| [Digits](examples/sample_runs/digits_skip_connection/) | does a skip connection change a shallow MLP's final error | neither supported nor falsified | 7 / 2 |
 
 The full measurements, with every table, are in [`REFERENCE.md`](REFERENCE.md#measurements).
 

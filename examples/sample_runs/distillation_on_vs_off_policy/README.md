@@ -11,8 +11,7 @@ seeds and registered that the adaptive arm would beat both pure regimes by a poi
 
 Scientific review took ten rounds and three author approvals. The critics forced three readings
 to be withdrawn, and the approved argument states the falsification with sixteen limitations.
-The simulated reviewers gave the paper 2.2 out of 10. Model spend through the reviewed paper:
-$34.40.
+The simulated reviewers gave the paper 2.2 out of 10.
 
 Open it in the web UI: start `python3 -m scholarloop.ui` from the repository root and click
 **Explore a real run**. The run is read-only there.
