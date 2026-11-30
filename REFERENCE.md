@@ -400,7 +400,9 @@ guarantees:
 By run, the totals are 112 (distillation), 274 (AG News) and 289 (Digits). The unchanged copies
 started writing, and after each change was undone writing started again in every case. A
 review refuses a change when a record no longer matches its hash or a statement no longer
-matches its measurements.
+matches its measurements. Of the 53 changes to the argument that the replayed review passed, 48
+remove a limitation and five edit a statement's text: the deterministic checks do not object to
+a missing limitation, so this case rests on the critics and the researcher.
 
 The hash has a boundary. It covers the training entry point and the scorer, and a frozen
 protocol also covers every other source file of the engine. AG News ran no protocol, and there a
