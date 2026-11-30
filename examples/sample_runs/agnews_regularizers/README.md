@@ -23,7 +23,7 @@ Open it in the web UI: start `python3 -m scholarloop.ui` from the repository roo
 | `scientific_review.md` | the argument, the four critics' reports and the author's release |
 | `outline.md`, `key_points.md`, `paper.md`, `review.md` | the staged write-up and the simulated reviewers' reports |
 | `paper_traced.md`, `evidence_map.md` | the approved statement behind every sentence, and the runs behind every statement |
-| `reliability/` | fault injection, trace statistics and the claim audit for this run |
+| `reliability/` | fault injection, the approval and critic studies, trace statistics and the claim audit for this run |
 
 This is a trimmed copy of the run directory: agent traces, superseded review rounds and logs are
 left out, and absolute paths are rewritten relative to the run. The approval was bound to the

@@ -57,8 +57,8 @@ errors back, and the model tries again.
 
 ## 🤝 You and the AI, step by step
 
-A study moves through five stages. Each one is recorded before the next one reads it, so you can
-go back and see who decided what, and on which evidence.
+A study moves through five stages, the first two of which are ideation. Each one is recorded
+before the next one reads it, so you can go back and see who decided what, and on which evidence.
 
 | Stage | The AI does | You decide | Code checks |
 |---|---|---|---|
@@ -303,16 +303,21 @@ runs with `claude-opus-5-5`:
 <table>
 <tr>
 <td align="center" width="33%"><h3>971 of 971</h3>fabrications rejected: invented citations, numbers and ids, uncited sentences, dropped sections<br><sub>and 0 of 41 clean artifacts rejected</sub></td>
-<td align="center" width="33%"><h3>1,627</h3>faults injected one at a time into accepted artifacts<br><sub>free to run again, on your own run or a recorded one</sub></td>
+<td align="center" width="33%"><h3>1,460 of 1,565</h3>held-out fabrications rejected (93.3%), from templates written after the checks were frozen<br><sub>injection is free to run again, on your own run or a recorded one</sub></td>
 <td align="center" width="33%"><h3>0–5% vs 7–20%</h3>claims that go beyond the evidence<br><sub>ScholarLoop paper vs a single-call writer</sub></td>
 </tr>
 </table>
 
+A stale approval blocked writing in every case tested: each of 675 changes to approved evidence
+stopped the writer before any model call.
+
 Code alone does not catch everything. When real evidence is put in the wrong place, such as a
 citation attached to the wrong claim, the checks caught 43 to 56% of the cases. The rest falls to
-model critics, and those are model judgments. The simulated reviewers also rejected all three
-papers: the checks make a paper traceable, and they have not been shown to make the research
-better. See the [known limits](REFERENCE.md#known-limits).
+model critics, and those are model judgments. The fidelity critic caught all 102 such faults that
+we sampled, one per read. It also objected, in 36 of its 117 reads, to four sentences that had
+passed during the runs. The simulated reviewers also rejected all three papers: the checks make
+a paper traceable, and they have not been shown to make the research better. See the
+[known limits](REFERENCE.md#known-limits).
 
 ### Three recorded studies to explore
 
@@ -366,7 +371,7 @@ scholarloop/
 ├── ui/                the local web UI: server, job runner, run store, static front end
 ├── replay.py          the `scholarloop` command: replay, trace and check a recorded run
 ├── samples/           the recorded run that ships with the package
-├── reliability.py     fault injection, attempt-log analysis, single-call baseline, claim audit
+├── reliability.py     fault injection, approval and critic studies, single-call baseline, claim audit
 ├── fidelity_study.py  does a campaign test the idea it was handed, with and without enforcement
 ├── human_eval.py      builds the blinded rater packet for the claim audit and scores the returns
 └── evaluation.py      read-only run diagnostics

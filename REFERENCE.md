@@ -297,6 +297,18 @@ Measured on the three recorded runs in [`examples/sample_runs/`](examples/sample
 The system's own simulated reviewers scored the three papers 2.2, 2.7 and 2.7 out of 10 and
 rejected all three, citing one small task each, few seeds, and comparisons on validation data.
 
+The reports behind the paper's tables are in `reliability/` of each run. Each command is
+`python -m scholarloop.reliability <command>`, and `--help` lists its options.
+
+| In the paper | Report | Command |
+|---|---|---|
+| Table 3, retried calls | `traces.md` | `traces`, on the attempt logs of your own run |
+| Table 4 | `injection.md` | `inject`; `--seed` for the other seeds |
+| Table 5 | `claims.md` | `baseline`, then `claims`; both call the model |
+| Table 6 | `approval.md` | `approval`, on your own run |
+| Table 7 | `injection_held_out.md` | `inject --held-out`; the code version is given under [Held-out templates](#held-out-templates) |
+| Section 6.3, the fidelity critic | `semantic.md` | `semantic`; calls the model |
+
 ### Do the checks catch faults?
 
 `scholarloop.reliability` takes artifacts the checks accepted, changes one thing at a time, and
