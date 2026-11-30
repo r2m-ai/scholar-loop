@@ -131,12 +131,13 @@ model request, and the UI tells you which tools are free to run.
 
 ```bash
 git clone https://github.com/r2m-ai/scholar-loop.git && cd scholar-loop
-pip install -e ".[dev]"
+pip install -e .
 python3 -m scholarloop.ui            # Windows: python -m scholarloop.ui
 ```
 
-Your browser opens on `http://127.0.0.1:8765`. Click **Explore a real run** to walk through four
-[recorded runs](examples/sample_runs/), from the author's steer to the reviewed paper and the
+Your browser opens on `http://127.0.0.1:8765`. Click **Explore a real run** to walk through the
+[recorded runs](examples/sample_runs/): the three studies evaluated in the paper and an earlier
+hyperparameter-tuning study. Each goes from the author's steer to the reviewed paper and the
 evidence behind each sentence. No API key, no GPU.
 
 | I want to… | Run | Costs |
@@ -147,8 +148,8 @@ evidence behind each sentence. No API key, no GPU.
 | run real torch training, scripted model | `pip install -e ".[dev,engines]"`, then `python examples/campaign_demo.py` | free |
 | do live research | `pip install -e ".[dev,engines,llm]"`, add your Anthropic key under **Connections** in the UI | API spend, capped |
 
-Every script is listed in [`examples/README.md`](examples/README.md). `pytest -q` runs the
-offline tests.
+Every script is listed in [`examples/README.md`](examples/README.md). After
+`pip install -e ".[dev]"`, `pytest -q` runs the offline tests.
 
 ### Try the sentence check
 
@@ -192,7 +193,8 @@ look at everything without spending anything.
 
 ### Explore a recorded study in five minutes
 
-1. Start the UI and click **Explore a real run**. Four studies appear under *Your research*.
+1. Start the UI and click **Explore a real run**. Four studies appear under *Your research*: the three
+   described below and an earlier hyperparameter-tuning study.
 2. **Research Ideas**: read each idea's hypothesis, compare tournament ratings, open a source on arXiv.
 3. **Experiments**: see one bar per arm and the record of every run.
 4. **Scientific Review**: read the verdict, then unfold any issue to see how it was closed.
