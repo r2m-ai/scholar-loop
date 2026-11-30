@@ -1649,6 +1649,8 @@ def main(argv=None) -> int:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--per-fault", type=int, default=12)
     p.add_argument("--controls", type=int, default=5)
+    p.add_argument("--recorded-release", action="store_true",
+                   help="for a copied run such as a shipped sample: as for inject")
     p.add_argument("--model")
     p = sub.add_parser("claims", help="audit result claims of the staged and baseline papers "
                                       "against the evidence (USES THE API)")

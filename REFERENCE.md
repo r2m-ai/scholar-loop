@@ -370,6 +370,36 @@ it, the same faults are rejected in 1,556 of 1,565 cases, and the main study and
 artifacts are unchanged. This is a later improvement, reported apart: the held-out result is
 93%. Adding `--held-out` to the command above on the current code gives the later figure.
 
+### Does the fidelity critic catch what the checks pass?
+
+A misattribution that keeps every identifier and number valid passes the deterministic checks.
+`scholarloop.reliability semantic` takes such faults from the drafted sections, up to 12 of each
+kind per run, puts each one alone into the full draft, and gives the draft to the fidelity critic
+used in writing. A fault counts as caught only when an objection quotes the changed sentence. The
+critic also reads the unchanged draft five times.
+
+| | Distillation | AG News | Digits |
+|---|---|---|---|
+| Injected faults caught | 25 of 25 | 36 of 36 | 41 of 41 |
+| Reads of the unchanged draft with an objection | 3 of 5 | 4 of 5 | 0 of 5 |
+| All reads with an objection to an unchanged sentence | 16 of 30 | 20 of 41 | 0 of 46 |
+
+The critic caught all 102 faults. Its objections to unchanged sentences concern four sentences
+that had passed during the runs, one in the distillation draft and three in the AG News draft.
+Each says more than the statement it cites: a clause the statement does not have, a "since"
+that joins two separate facts, or "the strongest evidence" where the statement gives only the
+numbers. None was raised in every read; the most frequent appeared in 16 of 30 and 18 of 41
+reads. So the critic is reliable on the injected faults and not consistent on milder ones. This
+is one model (`claude-opus-5-5`), seed 0 and one fault per read.
+
+The reports are in `reliability/semantic.md` of each run. This study calls the model, about 2 to
+4 US dollars per run:
+
+```bash
+python -m scholarloop.reliability semantic --profile profiles/seq-distill.yaml \
+  --run examples/sample_runs/distillation_on_vs_off_policy --recorded-release --out runs/semantic
+```
+
 ### Does a change to the evidence void the approval?
 
 An approval is stored with a hash of the evidence it was given for. `scholarloop.reliability
